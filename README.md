@@ -90,10 +90,15 @@ Upstream fixes worth knowing about, because they are easy to reintroduce:
   play. The AAC endpoint is used instead.
 - **SomaFM** `-128-aac` endpoints are ADTS AAC and flaky in some browsers;
   `-128-mp3` is used for compatibility.
+- **SomaFM answers 403 to any request carrying a `Referer`**, which is why nine
+  perfectly healthy streams used to report "stream offline" inside the player
+  while opening the URL directly still worked. The page ships
+  `<meta name="referrer" content="no-referrer">` so media requests arrive without
+  one; deleting that tag brings the false offline back.
 - **NightRide FM** `chillsynth.m4a` returns 404; the `.mp3` relays are used.
 - **FIP Sacré** answers 404 and **Linn** relays time out, so neither ships.
-- **Zeno.fm** rejects requests from bots with 401 but serves browsers normally.
-  The link checker sends a browser user-agent for that reason.
+- **Zeno.fm and StreamingPulse** reject requests from bots with 401/403 but serve
+  browsers normally. The link checker sends a desktop user-agent for that reason.
 
 ### If a station dies
 

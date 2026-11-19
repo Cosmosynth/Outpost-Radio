@@ -7,6 +7,10 @@
   <meta name="description" content="A lakeside radio console for the late shift. Thirty live lofi, ambient, jazz and eclectic streams.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#14101f">
+  <!-- SomaFM answers 403 to any request carrying a Referer, which made nine
+       working stations look offline inside the player. Media loads use the
+       document policy, so no-referrer is what keeps them playing. -->
+  <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314101f'/%3E%3Cpath d='M32 12v40M20 24a17 17 0 0 0 0 16M44 24a17 17 0 0 1 0 16' stroke='%23ff9e64' stroke-width='4' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='32' cy='48' r='4' fill='%23ff9e64'/%3E%3C/svg%3E">
   <link rel="preload" as="image" href="assets/lakeside-sunset.webp" type="image/webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">

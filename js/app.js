@@ -768,7 +768,13 @@ function loadStation(index, { autoplay = true, fade = false } = {}) {
   playingSince = 0;
 
   const token = attempt.token;
-  el.audio.onerror = () => fail(token, "Stream error");
+  el.audio.onerror = () => {
+    const error = el.audio.error;
+    // Swapping the source aborts the previous request. That is our own doing,
+    // not a dead station, and retrying it would skip a stream that works.
+    if (error?.code === 1) return;
+    fail(token, error?.code === 4 ? "Stream rejected" : "Stream error");
+  };
   el.audio.src = channel.url;
   el.audio.load();
 
