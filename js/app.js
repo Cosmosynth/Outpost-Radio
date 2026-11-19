@@ -24,6 +24,7 @@ import {
   tune,
   wrapIndex,
 } from "./player-core.js";
+import { phaseAt, frameSrc, frameDistance, sceneModeOf } from "./scene-phase.js";
 
 const STORAGE_KEY = "outpost-radio:v2";
 const LEGACY_KEY = "outpost-radio:v1";
@@ -96,6 +97,10 @@ const el = {
   openHelp: document.getElementById("open-help"),
   helpClose: document.getElementById("help-close"),
   helpScrim: document.getElementById("help-scrim"),
+
+  sceneLayers: Array.from(document.querySelectorAll("[data-scene-layer]")),
+  sceneStatus: document.getElementById("scene-status"),
+  sceneButtons: Array.from(document.querySelectorAll("[data-scene]")),
 };
 
 // -------------------------------------------------------------------- storage
@@ -139,6 +144,7 @@ function persist() {
         layout: document.body.dataset.layout === "faceplate" ? "faceplate" : "console",
         cinema: document.body.classList.contains("is-cinema"),
         sound: soundOn,
+        scene: sceneMode,
       }),
     );
   } catch {
@@ -197,10 +203,16 @@ const ui = {
 const savedDensity = saved.density === "compact" ? "compact" : "full";
 const savedLayout = saved.layout === "faceplate" ? "faceplate" : "console";
 let soundOn = saved.sound !== false;
+let sceneMode = sceneModeOf(saved.scene);
 
 document.body.dataset.density = savedDensity;
 document.body.dataset.layout = savedLayout;
 if (saved.cinema === true) document.body.classList.add("is-cinema");
+
+/** Which scene buffer is on screen, and what it is showing. */
+let sceneLayer = 0;
+let sceneIndex = -1;
+let sceneBucket = "";
 
 // ---------------------------------------------------------------------- utils
 
@@ -1000,6 +1012,85 @@ function paintClock() {
   }
 
   if (sleep.active) paintSleep();
+  paintScene({ now });
+}
+
+// --------------------------------------------------------------------- scene
+
+/**
+ * Show the frame for the current clock time.
+ *
+ * Runs once a second but only does real work when the hour rotates: the new
+ * frame is painted on the idle buffer and crossfaded in, so the wallpaper never
+ * cuts. The previous buffer stays opaque underneath for the whole fade, which
+ * is what keeps the blend between the two frames rather than the page colour.
+ */
+function paintScene({ instant = false, now = new Date() } = {}) {
+  const phase = phaseAt(now, sceneMode);
+  const change = phase.index !== sceneIndex;
+
+  if (change) {
+    // The visible buffer sits on top; the new frame is prepared underneath and
+    // then the old one fades out over it. Blending two opaque frames means the
+    // page colour can never show through the middle of the crossfade.
+    const outgoing = el.sceneLayers[sceneLayer];
+    const incoming = el.sceneLayers[1 - sceneLayer];
+
+    incoming.style.backgroundImage = `url("${frameSrc(phase.index)}")`;
+    incoming.style.zIndex = "1";
+    if (outgoing) outgoing.style.zIndex = "2";
+
+    // First paint, a pinned scene, or a tab that slept through the night: a
+    // nine second fade from a frame hours out of date would read as a glitch.
+    const stale = sceneIndex >= 0 && frameDistance(sceneIndex, phase.index) > 1;
+    const snap = instant || sceneIndex < 0 || stale || !outgoing;
+
+    // Paint the incoming frame with no transition so it is fully opaque before
+    // the old one starts moving; then either cut or dissolve the old one.
+    incoming.style.transition = "none";
+    incoming.classList.add("is-on");
+    void incoming.offsetWidth;
+    incoming.style.transition = "";
+
+    if (snap) {
+      if (outgoing) {
+        outgoing.style.transition = "none";
+        outgoing.classList.remove("is-on");
+        void outgoing.offsetWidth;
+        outgoing.style.transition = "";
+      }
+    } else {
+      outgoing?.classList.remove("is-on");
+    }
+
+    sceneLayer = 1 - sceneLayer;
+    sceneIndex = phase.index;
+
+    // Warm the following frame while this one is on screen.
+    const ahead = new Image();
+    ahead.src = frameSrc(phase.next);
+  }
+
+  if (phase.bucket !== sceneBucket) {
+    sceneBucket = phase.bucket;
+    document.body.dataset.phase = phase.bucket;
+  }
+
+  if (el.sceneStatus) {
+    const label = `${phase.mode.toUpperCase()} · ${phase.label}`;
+    if (el.sceneStatus.textContent !== label) {
+      el.sceneStatus.textContent = label;
+      el.sceneStatus.title = phase.auto
+        ? "Following your local clock"
+        : `Pinned to ${phase.mode}`;
+    }
+  }
+
+  for (const button of el.sceneButtons) {
+    const on = button.dataset.scene === phase.mode;
+    button.classList.toggle("is-active", on);
+    button.setAttribute("aria-pressed", String(on));
+  }
 }
 
 // --------------------------------------------------------------- media session
@@ -1194,6 +1285,18 @@ function wireControls() {
     });
   }
 
+  for (const button of el.sceneButtons) {
+    button.addEventListener("click", () => {
+      sceneMode = sceneModeOf(button.dataset.scene);
+      paintScene();
+      persist();
+      showToast(
+        sceneMode === "auto" ? "Scene follows your clock" : `Scene pinned to ${sceneMode}`,
+        1400,
+      );
+    });
+  }
+
   if (el.sleepChip) {
     el.sleepChip.addEventListener("click", () => {
       cancelSleep();
@@ -1300,7 +1403,12 @@ function wireKeyboard() {
 }
 
 function wireVisibility() {
-  const sync = () => document.body.classList.toggle("is-hidden", document.hidden);
+  const sync = () => {
+    const hidden = Boolean(document.hidden);
+    document.body.classList.toggle("is-hidden", hidden);
+    // Timers throttle in a background tab, so catch the clock up on return.
+    if (!hidden) paintClock();
+  };
   document.addEventListener("visibilitychange", sync);
   sync();
 }

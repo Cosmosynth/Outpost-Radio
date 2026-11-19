@@ -16,7 +16,9 @@
 </head>
 <body data-state="idle" data-density="full" data-layout="console">
   <div class="scene" aria-hidden="true">
-    <div class="scene__photo"></div>
+    <div class="scene__photo" data-scene-layer="a"></div>
+    <div class="scene__photo" data-scene-layer="b"></div>
+    <div class="scene__mist"></div>
     <div class="scene__wash"></div>
     <div class="scene__grain"></div>
   </div>
@@ -206,6 +208,20 @@
     <div class="sheet__row">
       <span>Cinema mode</span>
       <button class="switch" id="toggle-cinema" type="button" role="switch" aria-checked="false"><i></i></button>
+    </div>
+
+    <div class="sheet__sleep">
+      <div class="sheet__row">
+        <span>Scene</span>
+        <span class="sheet__sleep-status" id="scene-status">AUTO · --:--</span>
+      </div>
+      <div class="scene__options" role="group" aria-label="Scene time of day">
+        <button class="sleep__btn is-active" id="scene-auto" type="button" data-scene="auto" aria-pressed="true">Auto</button>
+        <button class="sleep__btn" id="scene-dawn" type="button" data-scene="dawn" aria-pressed="false">Dawn</button>
+        <button class="sleep__btn" id="scene-day" type="button" data-scene="day" aria-pressed="false">Day</button>
+        <button class="sleep__btn" id="scene-dusk" type="button" data-scene="dusk" aria-pressed="false">Dusk</button>
+        <button class="sleep__btn" id="scene-night" type="button" data-scene="night" aria-pressed="false">Night</button>
+      </div>
     </div>
 
     <div class="sheet__sleep">

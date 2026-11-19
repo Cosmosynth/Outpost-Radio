@@ -5,7 +5,9 @@ jazz, eclectic and classical streams, played by a single static page — no buil
 step, no dependencies, no backend.
 
 The station name sits huge in Anton over the water; a wide frosted console holds
-the tuner, transport and volume. Open it, press play, leave it on.
+the tuner, transport and volume. The lakeside scene follows your local clock —
+dawn, day, dusk and night — and crossfades between hourly frames. Open it, press
+play, leave it on.
 
 ---
 
@@ -54,6 +56,10 @@ or drag the needle.
   a link opens on the same one.
 - **Clock and on-air timer** — local time in the masthead, time on the current
   stream in the console.
+- **Time-of-day scene** — the lakeside wallpaper moves through a 24-frame day and
+  crossfades on the hour, with a drifting mist band and a console that warms at
+  dusk and cools at night. `Auto` follows the clock; Settings can pin any of the
+  four moods for the session.
 - **Skins** — compact console, faceplate (solid hardware instead of glass) and
   cinema mode (chrome fades out until you hover). All persisted.
 - **Relay click** — a tiny synthesized click when you tune, if you want it.
@@ -116,10 +122,44 @@ per-session only — a station that comes back is available again next reload.
 
 ---
 
+## The scene
+
+The wallpaper is a cycle, not a photo. `assets/scene/` holds twenty-four frames,
+one per hour, and the page shows the frame nearest your local clock. When the
+hour turns, the next frame is painted on the idle buffer underneath and the old
+one fades out over nine seconds — two opaque layers crossfading, so the page
+colour can never show through the middle of the blend. No network, no
+geolocation: the cycle comes from the clock on the device.
+
+Four moods sit on top of the frames:
+
+| Phase | Window | Ambience | UI warmth |
+| --- | --- | --- | --- |
+| night | 20:30–05:00 | faint mist | cool pale-blue LED |
+| dawn | 05:00–07:30 | drifting mist | rose LED |
+| day | 07:30–17:00 | none | bright amber LED |
+| dusk | 17:00–20:30 | drifting mist | warm amber LED |
+
+Only the status LED and the console rim follow the sky; station, group and tuner
+colours are untouched. The top wash strengthens for the brighter dawn and day
+frames so the masthead keeps its contrast.
+
+Settings → Scene pins `Auto`, `Dawn`, `Day`, `Dusk` or `Night` and persists the
+choice. Pinning is useful for seeing the whole cycle without waiting; `Auto` is
+the default and resumes on the next load.
+
+The frames are 2560×1440 WebP, about 1.1 MB for the full day, re-encoded from the
+fifteen-minute set in
+[`DanielDK100/Firewatch-Wallpaper-Engine`](https://github.com/DanielDK100/Firewatch-Wallpaper-Engine),
+a real-time Wallpaper Engine scene. Firewatch is © Campo Santo.
+
+---
+
 ## Verify
 
 ```powershell
-# pure reducer: wrapping, dead-station skip, favorites, recents, filtering, data
+# pure modules: wrapping, dead-station skip, favorites, recents, filtering, data,
+# and the clock → frame/phase mapping
 node --test
 
 # syntax check every module
@@ -142,15 +182,18 @@ index.html          static shell: scene, poster, console, drawer, settings, help
 styles.css          all styling, including skins, responsive rules and motion
 js/channels.js      station data (id, name, group, place, note, url) + groups
 js/player-core.js   pure reducer — no DOM, no audio, fully tested
+js/scene-phase.js   pure clock → scene frame + ambience bucket, fully tested
 js/app.js           DOM + <audio> wiring, tuner, drawer, timers, persistence
-tests/              node:test cases against the reducer and the data
+tests/              node:test cases against the reducer, scene and data
 scripts/            stream link checker
-assets/             lakeside-sunset.webp (shipped) + Lakeside-sunset.png (source)
+assets/scene/       24 hourly frames (00.webp–23.webp), 2560×1440 WebP
+assets/             lakeside-sunset.webp (fallback) + Lakeside-sunset.png (source)
 ```
 
 The split is deliberate: every decision that can be wrong (wrap-around, skipping
-dead stations, volume clamping, filtering, favorites, recents) lives in
-`player-core.js` and is covered by `node --test`. The DOM layer only reacts.
+dead stations, volume clamping, filtering, favorites, recents, which frame belongs
+to a given hour) lives in a pure module and is covered by `node --test`. The DOM
+layer only reacts.
 
 ### Honest limitations
 

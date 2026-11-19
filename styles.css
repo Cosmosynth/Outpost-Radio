@@ -26,6 +26,43 @@
 
   --radius: 18px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /*
+   * Scene warmth. Only the status LED and the console rim follow the sky;
+   * the amber brand and the tuner group colours stay put.
+   */
+  --led: var(--accent);
+  --led-ring: rgba(255, 158, 100, 0.16);
+  --led-glow: rgba(255, 158, 100, 0.5);
+  --rim: rgba(255, 158, 100, 0.14);
+}
+
+body[data-phase="dawn"] {
+  --led: #ffb39c;
+  --led-ring: rgba(255, 170, 160, 0.16);
+  --led-glow: rgba(255, 170, 160, 0.45);
+  --rim: rgba(255, 176, 168, 0.16);
+}
+
+body[data-phase="day"] {
+  --led: #ffd0a6;
+  --led-ring: rgba(255, 200, 150, 0.15);
+  --led-glow: rgba(255, 200, 150, 0.4);
+  --rim: rgba(255, 214, 178, 0.1);
+}
+
+body[data-phase="dusk"] {
+  --led: #ffa565;
+  --led-ring: rgba(255, 158, 100, 0.16);
+  --led-glow: rgba(255, 158, 100, 0.5);
+  --rim: rgba(255, 158, 100, 0.18);
+}
+
+body[data-phase="night"] {
+  --led: #a6c4e8;
+  --led-ring: rgba(140, 175, 225, 0.14);
+  --led-glow: rgba(140, 175, 225, 0.4);
+  --rim: rgba(140, 175, 225, 0.12);
 }
 
 /* ------------------------------------------------------------------ reset */
@@ -83,14 +120,64 @@ svg[hidden] {
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: var(--ink);
+  /* Also the no-JS / first-paint frame: the app swaps layers over the top. */
+  background: var(--ink) url("assets/lakeside-sunset.webp") center 46% / cover no-repeat;
 }
 
+/*
+ * Two buffers. A new frame is painted on the idle one and faded in over nine
+ * seconds, so the wallpaper never cuts — the old frame stays visible until the
+ * crossfade has finished.
+ */
 .scene__photo {
   position: absolute;
   inset: 0;
-  background: url("assets/lakeside-sunset.webp") center 46% / cover no-repeat;
+  background-position: center 46%;
+  background-size: cover;
+  background-repeat: no-repeat;
   filter: saturate(1.04) contrast(1.02) brightness(0.9);
+  opacity: 0;
+  transition: opacity 9s var(--ease);
+  will-change: opacity;
+}
+
+.scene__photo.is-on {
+  opacity: 1;
+}
+
+/* Haze drifts over the lake at the soft edges of the day. */
+.scene__mist {
+  position: absolute;
+  inset: -6% -4%;
+  opacity: 0;
+  pointer-events: none;
+  filter: blur(16px);
+  background:
+    radial-gradient(52% 14% at 28% 64%, rgba(255, 216, 196, 0.24), transparent 72%),
+    radial-gradient(64% 11% at 72% 70%, rgba(206, 224, 255, 0.18), transparent 76%);
+  transition: opacity 14s var(--ease);
+  animation: scene-drift 52s ease-in-out infinite alternate;
+}
+
+body[data-phase="dawn"] .scene__mist {
+  opacity: 0.7;
+}
+
+body[data-phase="dusk"] .scene__mist {
+  opacity: 0.6;
+}
+
+body[data-phase="night"] .scene__mist {
+  opacity: 0.32;
+}
+
+@keyframes scene-drift {
+  from {
+    transform: translate3d(-2.5%, 1%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(2.5%, -1%, 0) scale(1.06);
+  }
 }
 
 .scene__wash {
@@ -99,14 +186,27 @@ svg[hidden] {
   background:
     linear-gradient(
       180deg,
-      rgba(11, 8, 20, 0.48) 0%,
-      rgba(11, 8, 20, 0.12) 17%,
+      rgba(11, 8, 20, var(--wash-top, 0.48)) 0%,
+      rgba(11, 8, 20, var(--wash-lift, 0.12)) 17%,
       transparent 34%,
       transparent 62%,
       rgba(10, 7, 18, 0.78) 100%
     ),
     radial-gradient(72% 62% at 16% 86%, rgba(8, 6, 16, 0.5), transparent 72%);
   pointer-events: none;
+}
+
+/* A day sky is far brighter than the dusk render, so the top needs more help to
+   keep the masthead readable. */
+body[data-phase="dawn"],
+body[data-phase="day"] {
+  --wash-top: 0.6;
+  --wash-lift: 0.16;
+}
+
+body[data-phase="dawn"] .masthead__meta,
+body[data-phase="day"] .masthead__meta {
+  color: rgba(255, 233, 214, 0.72);
 }
 
 .scene__grain {
@@ -212,8 +312,8 @@ svg[hidden] {
 }
 
 body[data-state="playing"] .led {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 158, 100, 0.16), 0 0 14px rgba(255, 158, 100, 0.5);
+  background: var(--led);
+  box-shadow: 0 0 0 3px var(--led-ring), 0 0 14px var(--led-glow);
   animation: led-breathe 3s ease-in-out infinite;
 }
 
@@ -232,8 +332,13 @@ body[data-state="error"] .led {
 }
 
 @keyframes led-breathe {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(255, 158, 100, 0.14), 0 0 10px rgba(255, 158, 100, 0.35); }
-  50% { box-shadow: 0 0 0 4px rgba(255, 158, 100, 0.2), 0 0 18px rgba(255, 158, 100, 0.6); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--led-ring), 0 0 10px var(--led-glow);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--led-ring), 0 0 18px var(--led-glow);
+  }
 }
 
 @keyframes led-pulse {
@@ -326,6 +431,7 @@ kbd {
 /* ---------------------------------------------------------------- console */
 
 .console {
+  position: relative;
   grid-row: 3;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -333,6 +439,17 @@ kbd {
   gap: clamp(20px, 3vw, 52px);
   padding: 15px 22px 17px;
   transition: opacity 0.35s var(--ease), transform 0.35s var(--ease);
+}
+
+/* The rim picks up the sky without touching any of the station colours. */
+.console::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 var(--rim), 0 0 44px -28px var(--rim);
+  transition: box-shadow 1.8s var(--ease);
 }
 
 .console__tuner {
@@ -1257,6 +1374,24 @@ body[data-state="playing"] .station-row.is-active .station__signal i:nth-child(3
   color: var(--cream);
 }
 
+.scene__options {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.scene__options .sleep__btn {
+  padding: 5px 0;
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+
+/* Paused animations for hidden tabs: the mist should not burn a phone battery. */
+body.is-hidden .scene__mist {
+  animation-play-state: paused;
+}
+
 /* ------------------------------------------------------------------ modal */
 
 .modal {
@@ -1455,6 +1590,8 @@ body[data-state="playing"] .station-row.is-active .station__signal i:nth-child(3
     left: 14px;
     bottom: 14px;
     width: auto;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
   }
 }
 
