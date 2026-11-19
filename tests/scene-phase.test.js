@@ -4,6 +4,8 @@ import { existsSync } from "node:fs";
 
 import {
   HOURS_PER_DAY,
+  MINUTES_PER_FRAME,
+  FRAMES_PER_DAY,
   SCENE_FRAMES,
   SCENE_BUCKETS,
   SCENE_MODES,
@@ -21,16 +23,27 @@ const at = (hours, minutes = 0) => new Date(2026, 0, 15, hours, minutes, 0, 0);
 
 // ------------------------------------------------------------------ frames
 
-test("the cycle has one frame per hour, in order and zero padded", () => {
+test("the cycle has one frame per quarter hour, in order and zero padded", () => {
   assert.equal(HOURS_PER_DAY, 24);
-  assert.equal(SCENE_FRAMES.length, 24);
+  assert.equal(MINUTES_PER_FRAME, 15);
+  assert.equal(FRAMES_PER_DAY, 96);
+  assert.equal(SCENE_FRAMES.length, 96);
   assert.deepEqual(
-    SCENE_FRAMES.map((frame) => frame.hour),
-    Array.from({ length: 24 }, (_, i) => i),
+    SCENE_FRAMES.map((frame) => frame.minutes),
+    Array.from({ length: 96 }, (_, i) => i * 15),
   );
-  assert.equal(SCENE_FRAMES[0].src, "assets/scene/00.webp");
-  assert.equal(SCENE_FRAMES[7].src, "assets/scene/07.webp");
-  assert.equal(SCENE_FRAMES[23].src, "assets/scene/23.webp");
+  assert.equal(SCENE_FRAMES[0].src, "assets/scene/lake/0000.webp");
+  assert.equal(SCENE_FRAMES[1].src, "assets/scene/lake/0015.webp");
+  assert.equal(SCENE_FRAMES[4].src, "assets/scene/lake/0100.webp");
+  assert.equal(SCENE_FRAMES[76].src, "assets/scene/lake/1900.webp");
+  assert.equal(SCENE_FRAMES[95].src, "assets/scene/lake/2345.webp");
+});
+
+test("frame labels are readable clock times", () => {
+  assert.equal(SCENE_FRAMES[0].label, "00:00");
+  assert.equal(SCENE_FRAMES[5].label, "01:15");
+  assert.equal(SCENE_FRAMES[76].label, "19:00");
+  assert.equal(SCENE_FRAMES[95].label, "23:45");
 });
 
 test("every frame file ships with the page", () => {
@@ -40,37 +53,42 @@ test("every frame file ships with the page", () => {
   }
 });
 
-test("frameAt picks the nearest hour and wraps past midnight", () => {
+test("frameAt picks the nearest quarter hour and wraps past midnight", () => {
   assert.equal(frameAt(0), 0);
-  assert.equal(frameAt(19 * 60 + 10), 19);
-  assert.equal(frameAt(19 * 60 + 29), 19);
-  assert.equal(frameAt(19 * 60 + 30), 20);
-  assert.equal(frameAt(23 * 60 + 45), 0);
+  assert.equal(frameAt(7), 0);
+  assert.equal(frameAt(8), 1);
+  assert.equal(frameAt(19 * 60 + 10), 77);
+  assert.equal(frameAt(19 * 60 + 37), 78);
+  assert.equal(frameAt(19 * 60 + 38), 79);
+  assert.equal(frameAt(19 * 60 + 30), 78);
+  assert.equal(frameAt(23 * 60 + 45), 95);
+  assert.equal(frameAt(23 * 60 + 53), 0);
   assert.equal(frameAt(1440), 0);
-  assert.equal(frameAt(1440 * 2 + 60 * 5), 5);
+  assert.equal(frameAt(1440 * 2 + 60 * 5), 20);
 });
 
 test("frameAt tolerates nonsense input", () => {
   assert.equal(frameAt(Number.NaN), 0);
-  assert.equal(frameAt(-60), 23);
+  assert.equal(frameAt(-60), 92);
 });
 
-test("frameDistance measures the short way round", () => {
-  assert.equal(frameDistance(19, 20), 1);
-  assert.equal(frameDistance(23, 0), 1);
-  assert.equal(frameDistance(0, 23), 23);
-  assert.equal(frameDistance(6, 6), 0);
+test("frameDistance measures the short way round in quarter hours", () => {
+  assert.equal(frameDistance(76, 77), 1);
+  assert.equal(frameDistance(95, 0), 1);
+  assert.equal(frameDistance(0, 95), 95);
+  assert.equal(frameDistance(24, 24), 0);
 });
 
 test("frameSrc wraps any index", () => {
-  assert.equal(frameSrc(0), "assets/scene/00.webp");
-  assert.equal(frameSrc(24), "assets/scene/00.webp");
-  assert.equal(frameSrc(-1), "assets/scene/23.webp");
+  assert.equal(frameSrc(0), "assets/scene/lake/0000.webp");
+  assert.equal(frameSrc(96), "assets/scene/lake/0000.webp");
+  assert.equal(frameSrc(-1), "assets/scene/lake/2345.webp");
 });
 
-test("frameLabel is a zero-padded hour", () => {
-  assert.equal(frameLabel(6), "06:00");
-  assert.equal(frameLabel(19), "19:00");
+test("frameLabel is a zero-padded clock time", () => {
+  assert.equal(frameLabel(24), "06:00");
+  assert.equal(frameLabel(76), "19:00");
+  assert.equal(frameLabel(77), "19:15");
 });
 
 // ----------------------------------------------------------------- buckets
@@ -100,13 +118,13 @@ test("manual modes pin a representative frame", () => {
   const dawn = phaseAt(at(13), "dawn");
   assert.equal(dawn.mode, "dawn");
   assert.equal(dawn.auto, false);
-  assert.equal(dawn.index, 6);
+  assert.equal(dawn.index, 24);
   assert.equal(dawn.bucket, "dawn");
   assert.equal(dawn.label, "06:00");
 
-  assert.equal(phaseAt(at(13), "day").index, 13);
-  assert.equal(phaseAt(at(13), "dusk").index, 19);
-  assert.equal(phaseAt(at(13), "night").index, 23);
+  assert.equal(phaseAt(at(13), "day").index, 52);
+  assert.equal(phaseAt(at(13), "dusk").index, 76);
+  assert.equal(phaseAt(at(13), "night").index, 92);
 });
 
 test("an unknown mode falls back to auto", () => {
@@ -127,18 +145,18 @@ test("every mode is offered exactly once", () => {
 test("auto follows the local clock", () => {
   const morning = phaseAt(at(6, 40));
   assert.equal(morning.auto, true);
-  assert.equal(morning.index, 7);
+  assert.equal(morning.index, 27);
   assert.equal(morning.bucket, "dawn");
-  assert.equal(morning.label, "07:00");
-  assert.equal(morning.next, 8);
+  assert.equal(morning.label, "06:45");
+  assert.equal(morning.next, 28);
 
   const evening = phaseAt(at(19, 20));
-  assert.equal(evening.index, 19);
+  assert.equal(evening.index, 77);
   assert.equal(evening.bucket, "dusk");
 
   const late = phaseAt(at(23, 40));
-  assert.equal(late.index, 0);
-  assert.equal(late.next, 1);
+  assert.equal(late.index, 95);
+  assert.equal(late.next, 0);
   assert.equal(late.bucket, "night");
 });
 
@@ -149,12 +167,15 @@ test("minutesOfDay reads the clock and survives a broken one", () => {
   assert.equal(minutesOfDay(undefined), minutesOfDay(new Date()));
 });
 
-test("the scene never advances by more than a few frames per repaint", () => {
+test("the scene never advances by more than one frame per repaint", () => {
   // Guards the crossfade rule: a tab that slept through the night should snap
-  // instead of animating a stale frame for ten seconds.
-  for (let hours = 0; hours < 24; hours += 1) {
-    const before = phaseAt(at(hours, 31)).index;
-    const after = phaseAt(at((hours + 1) % 24, 31)).index;
-    assert.equal(frameDistance(before, after), 1);
+  // instead of animating a stale frame for ten seconds. Seven minutes past a
+  // frame still resolves to that frame; one frame later is exactly one step.
+  for (let index = 0; index < FRAMES_PER_DAY; index += 1) {
+    assert.equal(frameAt(index * MINUTES_PER_FRAME + 7), index);
+    assert.equal(frameDistance(
+      frameAt(index * MINUTES_PER_FRAME + 7),
+      frameAt((index + 1) * MINUTES_PER_FRAME + 7),
+    ), 1);
   }
 });

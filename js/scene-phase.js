@@ -2,21 +2,31 @@
  * Time-of-day scene selection. No DOM, no timers, no network — a local clock in,
  * a frame index out, so the whole cycle is covered by `node --test`.
  *
- * One frame per hour of the day: the artwork starts at 00:00 and the sun moves
- * across the sky until 23:00. The displayed frame is the one nearest to the
- * current time, so a swap lands on the half hour.
+ * One frame per quarter hour: the artwork starts at 00:00 and the sun moves
+ * across the sky through 96 frames. The displayed frame is the one nearest to
+ * the current time, so a swap lands halfway between two frames.
  */
 
 export const HOURS_PER_DAY = 24;
+export const MINUTES_PER_FRAME = 15;
+export const FRAMES_PER_DAY = (HOURS_PER_DAY * 60) / MINUTES_PER_FRAME;
+
+const pad2 = (value) => String(value).padStart(2, "0");
 
 /** Every frame in the cycle, in clock order. */
 export const SCENE_FRAMES = Object.freeze(
-  Array.from({ length: HOURS_PER_DAY }, (_, hour) =>
-    Object.freeze({
-      hour,
-      src: `assets/scene/${String(hour).padStart(2, "0")}.webp`,
-    }),
-  ),
+  Array.from({ length: FRAMES_PER_DAY }, (_, index) => {
+    const minutes = index * MINUTES_PER_FRAME;
+    const hour = Math.floor(minutes / 60);
+    const minute = minutes % 60;
+    const label = `${pad2(hour)}:${pad2(minute)}`;
+    return Object.freeze({
+      index,
+      minutes,
+      label,
+      src: `assets/scene/lake/${pad2(hour)}${pad2(minute)}.webp`,
+    });
+  }),
 );
 
 /**
@@ -58,6 +68,13 @@ function wrapMinutes(minutes) {
   return ((value % 1440) + 1440) % 1440;
 }
 
+/** Wrap any frame index into 0..95. */
+function wrapFrame(index) {
+  const value = Number(index);
+  if (!Number.isFinite(value)) return 0;
+  return ((Math.trunc(value) % FRAMES_PER_DAY) + FRAMES_PER_DAY) % FRAMES_PER_DAY;
+}
+
 /** Fall back to `auto` for anything that is not a known mode. */
 export function sceneModeOf(value) {
   return MODE_IDS.has(value) ? value : "auto";
@@ -74,17 +91,17 @@ export function bucketAt(minutes) {
 
 /** Frame index nearest to `minutes`, wrapping past midnight. */
 export function frameAt(minutes) {
-  return Math.round(wrapMinutes(minutes) / 60) % HOURS_PER_DAY;
+  return Math.round(wrapMinutes(minutes) / MINUTES_PER_FRAME) % FRAMES_PER_DAY;
 }
 
-/** Wrapped distance from one frame to another, in hours. */
+/** Wrapped distance from one frame to another, in quarter hours. */
 export function frameDistance(from, to) {
-  return ((to - from) % HOURS_PER_DAY + HOURS_PER_DAY) % HOURS_PER_DAY;
+  return ((to - from) % FRAMES_PER_DAY + FRAMES_PER_DAY) % FRAMES_PER_DAY;
 }
 
-/** `"19"` -> `"19:00"` */
+/** `76` -> `"19:00"` */
 export function frameLabel(index) {
-  return `${String(index).padStart(2, "0")}:00`;
+  return SCENE_FRAMES[wrapFrame(index)].label;
 }
 
 /**
@@ -98,14 +115,15 @@ export function phaseAt(date = new Date(), mode = "auto") {
   const preset = SCENE_MODES.find((entry) => entry.id === safeMode && Number.isInteger(entry.hour));
 
   if (preset) {
+    const index = preset.hour * (60 / MINUTES_PER_FRAME);
     return {
       mode: preset.id,
       auto: false,
-      index: preset.hour,
-      next: (preset.hour + 1) % HOURS_PER_DAY,
+      index,
+      next: (index + 1) % FRAMES_PER_DAY,
       bucket: preset.id,
       minutes: preset.hour * 60,
-      label: frameLabel(preset.hour),
+      label: frameLabel(index),
     };
   }
 
@@ -116,7 +134,7 @@ export function phaseAt(date = new Date(), mode = "auto") {
     mode: "auto",
     auto: true,
     index,
-    next: (index + 1) % HOURS_PER_DAY,
+    next: (index + 1) % FRAMES_PER_DAY,
     bucket: bucketAt(minutes),
     minutes,
     label: frameLabel(index),
@@ -125,6 +143,5 @@ export function phaseAt(date = new Date(), mode = "auto") {
 
 /** Source path for a frame index. */
 export function frameSrc(index) {
-  const hour = ((Math.trunc(Number(index)) || 0) % HOURS_PER_DAY + HOURS_PER_DAY) % HOURS_PER_DAY;
-  return SCENE_FRAMES[hour].src;
+  return SCENE_FRAMES[wrapFrame(index)].src;
 }

@@ -6,8 +6,8 @@ step, no dependencies, no backend.
 
 The station name sits huge in Anton over the water; a wide frosted console holds
 the tuner, transport and volume. The lakeside scene follows your local clock —
-dawn, day, dusk and night — and crossfades between hourly frames. Open it, press
-play, leave it on.
+dawn, day, dusk and night — and crossfades between quarter-hour frames. Open it,
+press play, leave it on.
 
 ---
 
@@ -56,7 +56,7 @@ or drag the needle.
   a link opens on the same one.
 - **Clock and on-air timer** — local time in the masthead, time on the current
   stream in the console.
-- **Time-of-day scene** — the lakeside wallpaper moves through a 24-frame day and
+- **Time-of-day scene** — the lakeside wallpaper moves through a 96-frame day and
   crossfades on the hour, with a drifting mist band and a console that warms at
   dusk and cools at night. `Auto` follows the clock; Settings can pin any of the
   four moods for the session.
@@ -129,12 +129,12 @@ per-session only — a station that comes back is available again next reload.
 
 ## The scene
 
-The wallpaper is a cycle, not a photo. `assets/scene/` holds twenty-four frames,
-one per hour, and the page shows the frame nearest your local clock. When the
-hour turns, the next frame is painted on the idle buffer underneath and the old
-one fades out over nine seconds — two opaque layers crossfading, so the page
-colour can never show through the middle of the blend. No network, no
-geolocation: the cycle comes from the clock on the device.
+The wallpaper is a cycle, not a photo. `assets/scene/lake/` holds ninety-six
+frames, one per quarter hour, and the page shows the frame nearest your local
+clock. When the quarter turns, the next frame is painted on the idle buffer
+underneath and the old one fades out over nine seconds — two opaque layers
+crossfading, so the page colour can never show through the middle of the blend.
+No network, no geolocation: the cycle comes from the clock on the device.
 
 Four moods sit on top of the frames:
 
@@ -153,10 +153,12 @@ Settings → Scene pins `Auto`, `Dawn`, `Day`, `Dusk` or `Night` and persists th
 choice. Pinning is useful for seeing the whole cycle without waiting; `Auto` is
 the default and resumes on the next load.
 
-The frames are 2560×1440 WebP, about 1.1 MB for the full day, re-encoded from the
-fifteen-minute set in
+The frames are 2560×1440 WebP, about 4.6 MB for the full day, re-encoded from the
+complete 96-frame set in
 [`DanielDK100/Firewatch-Wallpaper-Engine`](https://github.com/DanielDK100/Firewatch-Wallpaper-Engine),
-a real-time Wallpaper Engine scene. Firewatch is © Campo Santo.
+a real-time Wallpaper Engine scene. Only the current frame and the next one are
+fetched, so a visit still loads a couple of images rather than the whole set.
+Firewatch is © Campo Santo.
 
 ---
 
@@ -191,7 +193,7 @@ js/scene-phase.js   pure clock → scene frame + ambience bucket, fully tested
 js/app.js           DOM + <audio> wiring, tuner, drawer, timers, persistence
 tests/              node:test cases against the reducer, scene and data
 scripts/            stream link checker
-assets/scene/       24 hourly frames (00.webp–23.webp), 2560×1440 WebP
+assets/scene/lake/   96 quarter-hour frames (0000.webp–2345.webp), 2560×1440 WebP
 assets/             lakeside-sunset.webp (fallback) + Lakeside-sunset.png (source)
 ```
 

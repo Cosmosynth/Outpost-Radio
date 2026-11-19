@@ -1026,10 +1026,11 @@ function paintClock() {
 /**
  * Show the frame for the current clock time.
  *
- * Runs once a second but only does real work when the hour rotates: the new
- * frame is painted on the idle buffer and crossfaded in, so the wallpaper never
- * cuts. The previous buffer stays opaque underneath for the whole fade, which
- * is what keeps the blend between the two frames rather than the page colour.
+ * Runs once a second but only does real work when the quarter hour rotates: the
+ * new frame is painted on the idle buffer and crossfaded in, so the wallpaper
+ * never cuts. The previous buffer stays opaque underneath for the whole fade,
+ * which is what keeps the blend between the two frames rather than the page
+ * colour.
  */
 function paintScene({ instant = false, now = new Date() } = {}) {
   const phase = phaseAt(now, sceneMode);
